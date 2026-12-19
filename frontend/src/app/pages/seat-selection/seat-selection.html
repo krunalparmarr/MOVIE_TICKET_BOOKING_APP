@@ -1,0 +1,161 @@
+<a class="back-link" routerLink="/shows">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M19 12H5M11 6l-6 6 6 6" />
+  </svg>
+  All shows
+</a>
+
+@if (loading()) {
+  <div class="panel state-block">
+    <span class="spinner lg"></span>
+    <p>Loading seats…</p>
+  </div>
+} @else if (loadError()) {
+  <div class="panel state-block fade-in">
+    <h2>Could not load this show</h2>
+    <p>{{ loadError() }}</p>
+    <div class="state-actions">
+      <button type="button" class="btn btn-primary" (click)="reload()">Try again</button>
+      <a class="btn btn-ghost" routerLink="/shows">Back to shows</a>
+    </div>
+  </div>
+} @else if (show(); as s) {
+  <header class="show-head fade-in">
+    <div>
+      <p class="eyebrow">Select seats</p>
+      <h1>{{ s.movieTitle }}</h1>
+      <div class="meta-row">
+        <span>{{ s.theaterName }}</span>
+        <span class="sep">•</span>
+        <span>{{ s.startTime | date: 'EEE, dd MMM' }} · {{ s.startTime | date: 'hh:mm a' }}</span>
+        <span class="sep">•</span>
+        <span>{{ s.durationMinutes }} min</span>
+      </div>
+    </div>
+    <div class="head-side">
+      @if (s.isBookable) {
+        <span class="badge success">Booking open until {{ s.bookingClosesAt | date: 'hh:mm a' }}</span>
+      } @else {
+        <span class="badge danger">Booking closed</span>
+      }
+    </div>
+  </header>
+
+  @if (notice()) {
+    <div class="alert info notice" role="status">{{ notice() }}</div>
+  }
+
+  <div class="layout">
+    <section class="panel hall fade-in" aria-label="Seat map">
+      <div class="screen-wrap" aria-hidden="true">
+        <div class="screen"></div>
+        <span class="screen-label">Screen</span>
+      </div>
+
+      @if (!s.isBookable) {
+        <div class="alert error closed-alert">
+          Booking for this show is closed. Booking closes 15 minutes before the show starts.
+        </div>
+      }
+
+      <div class="seat-map" role="group" aria-label="Seats">
+        @for (row of rows(); track row.row) {
+          <div class="seat-row">
+            <span class="row-label" aria-hidden="true">{{ row.row }}</span>
+            <div class="seats">
+              @for (seat of row.seats; track seat.id) {
+                <button
+                  type="button"
+                  class="seat"
+                  [class.premium]="seat.category === 'Premium'"
+                  [class.regular]="seat.category === 'Regular'"
+                  [class.selected]="isSelected(seat)"
+                  [class.held]="seat.status === 'Held' && !isSelected(seat)"
+                  [class.booked]="seat.status === 'Booked'"
+                  [class.available]="seat.status === 'Available' && !isSelected(seat)"
+                  [disabled]="seat.status !== 'Available' || !s.isBookable || submitting()"
+                  [attr.aria-pressed]="isSelected(seat)"
+                  [attr.aria-label]="seatAria(seat)"
+                  [title]="seatAria(seat)"
+                  (click)="toggleSeat(seat)"
+                >
+                  {{ seat.seatNumber.slice(1) }}
+                </button>
+              }
+            </div>
+            <span class="row-label" aria-hidden="true">{{ row.row }}</span>
+          </div>
+        }
+      </div>
+
+      <div class="legend" aria-label="Legend">
+        <span class="legend-item"><i class="dot available"></i> Available</span>
+        <span class="legend-item"><i class="dot selected"></i> Selected</span>
+        <span class="legend-item"><i class="dot regular"></i> Regular {{ prices().regular | currency: 'INR' : 'symbol' : '1.0-0' }}</span>
+        <span class="legend-item"><i class="dot premium"></i> Premium {{ prices().premium | currency: 'INR' : 'symbol' : '1.0-0' }}</span>
+        <span class="legend-item"><i class="dot held"></i> On hold</span>
+        <span class="legend-item"><i class="dot booked"></i> Booked</span>
+      </div>
+    </section>
+
+    <aside class="panel summary fade-in" aria-label="Booking summary">
+      <h2>Your selection</h2>
+
+      @if (selectedSeats().length === 0) {
+        <p class="empty">No seats selected yet. Pick up to {{ maxSeats }} seats from the map.</p>
+      } @else {
+        <ul class="selected-list">
+          @for (seat of selectedSeats(); track seat.id) {
+            <li>
+              <span class="seat-tag" [class.premium]="seat.category === 'Premium'">{{ seat.seatNumber }}</span>
+              <span class="cat">{{ seat.category }}</span>
+              <span class="amt">{{ seat.price | currency: 'INR' : 'symbol' : '1.0-0' }}</span>
+              <button
+                type="button"
+                class="remove"
+                [disabled]="submitting()"
+                [attr.aria-label]="'Remove seat ' + seat.seatNumber"
+                (click)="toggleSeat(seat)"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+
+      <div class="totals">
+        <div class="line">
+          <span>{{ selectedSeats().length }} of {{ maxSeats }} seats</span>
+          <span>{{ total() | currency: 'INR' : 'symbol' : '1.0-0' }}</span>
+        </div>
+        <div class="line total">
+          <span>Total</span>
+          <span>{{ total() | currency: 'INR' : 'symbol' : '1.0-0' }}</span>
+        </div>
+        <p class="fine">The final total is recalculated on the server when you continue.</p>
+      </div>
+
+      @if (submitError()) {
+        <div class="alert error" role="alert">{{ submitError() }}</div>
+      }
+
+      <button
+        type="button"
+        class="btn btn-primary btn-lg proceed"
+        [disabled]="selectedSeats().length === 0 || submitting() || !s.isBookable"
+        (click)="proceed()"
+      >
+        @if (submitting()) {
+          <span class="spinner"></span>
+          Holding seats…
+        } @else {
+          Hold seats &amp; continue
+        }
+      </button>
+      <p class="hold-note">Seats are held for 5 minutes while you complete payment.</p>
+    </aside>
+  </div>
+}

@@ -1,0 +1,125 @@
+<section class="hero">
+  <div class="hero-copy">
+    <p class="eyebrow">Now showing</p>
+    <h1>Pick a movie. Grab your seats.</h1>
+    <p class="sub">
+      Choose a show, select up to 6 seats and pay. Your seats are held for 5 minutes while you
+      complete payment, so nobody else can take them.
+    </p>
+  </div>
+  <div class="hero-facts" aria-label="Booking rules">
+    <div class="fact">
+      <strong>Up to 6</strong>
+      <span>seats per booking</span>
+    </div>
+    <div class="fact">
+      <strong>5 min</strong>
+      <span>hold while you pay</span>
+    </div>
+    <div class="fact">
+      <strong>15 min</strong>
+      <span>booking closes before show</span>
+    </div>
+  </div>
+</section>
+
+@if (loading()) {
+  <div class="grid" aria-busy="true" aria-label="Loading shows">
+    @for (item of skeletons; track item) {
+      <div class="panel card">
+        <div class="skeleton" style="height: 22px; width: 55%; margin-bottom: 1rem"></div>
+        <div class="skeleton" style="height: 12px; width: 100%; margin-bottom: 0.5rem"></div>
+        <div class="skeleton" style="height: 12px; width: 80%; margin-bottom: 1.4rem"></div>
+        <div class="skeleton" style="height: 44px; width: 100%; margin-bottom: 1rem"></div>
+        <div class="skeleton" style="height: 40px; width: 100%"></div>
+      </div>
+    }
+  </div>
+} @else if (error()) {
+  <div class="panel state-block fade-in">
+    <h2>Could not load shows</h2>
+    <p>{{ error() }}</p>
+    <button type="button" class="btn btn-primary" (click)="load()">Try again</button>
+  </div>
+} @else if (shows().length === 0) {
+  <div class="panel state-block fade-in">
+    <h2>No upcoming shows</h2>
+    <p>There are no shows scheduled right now. Please check back soon.</p>
+  </div>
+} @else {
+  <div class="grid">
+    @for (show of shows(); track show.id) {
+      <article class="panel card fade-in">
+        <div class="card-top">
+          <div class="title-wrap">
+            <h2 class="movie-title">{{ show.movieTitle }}</h2>
+            <p class="movie-desc">{{ show.description }}</p>
+          </div>
+          @if (!show.isBookable) {
+            <span class="badge danger">Booking closed</span>
+          } @else if (show.availableSeats === 0) {
+            <span class="badge danger">Sold out</span>
+          } @else {
+            <span class="badge success">Bookable</span>
+          }
+        </div>
+
+        <div class="meta-row">
+          <span class="meta">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 2" />
+            </svg>
+            {{ show.durationMinutes }} min
+          </span>
+          <span class="meta">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z" />
+              <circle cx="12" cy="10" r="2.5" />
+            </svg>
+            {{ show.theaterName }}
+          </span>
+        </div>
+
+        <div class="time-row">
+          <div class="time-block">
+            <span class="label">Show time</span>
+            <strong>{{ show.startTime | date: 'EEE, dd MMM' }} · {{ show.startTime | date: 'hh:mm a' }}</strong>
+          </div>
+          <div class="time-block right">
+            <span class="label">Booking closes</span>
+            <strong>{{ show.bookingClosesAt | date: 'hh:mm a' }}</strong>
+          </div>
+        </div>
+
+        <div class="seats-row">
+          <div class="avail">
+            <span class="label">{{ show.availableSeats }} of {{ show.totalSeats }} seats available</span>
+            <div class="bar" aria-hidden="true">
+              <span [style.width.%]="availabilityPercent(show)"></span>
+            </div>
+          </div>
+          <span class="price">from {{ show.fromPrice | currency: 'INR' : 'symbol' : '1.0-0' }}</span>
+        </div>
+
+        <div class="card-footer">
+          @if (!show.isBookable) {
+            <span class="hint">Booking closes 15 minutes before showtime.</span>
+            <button type="button" class="btn btn-ghost" disabled>Booking closed</button>
+          } @else if (show.availableSeats === 0) {
+            <span class="hint">Every seat for this show is taken.</span>
+            <button type="button" class="btn btn-ghost" disabled>Sold out</button>
+          } @else {
+            <span class="hint">Seats held 5 min at checkout</span>
+            <a class="btn btn-primary" [routerLink]="['/shows', show.id, 'seats']">
+              Select seats
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14M13 6l6 6-6 6" />
+              </svg>
+            </a>
+          }
+        </div>
+      </article>
+    }
+  </div>
+}

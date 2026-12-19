@@ -1,0 +1,215 @@
+<a class="back-link" routerLink="/shows">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M19 12H5M11 6l-6 6 6 6" />
+  </svg>
+  All shows
+</a>
+
+@if (loading()) {
+  <div class="panel state-block">
+    <span class="spinner lg"></span>
+    <p>Loading booking…</p>
+  </div>
+} @else if (loadError()) {
+  <div class="panel state-block fade-in">
+    <h2>Could not load this booking</h2>
+    <p>{{ loadError() }}</p>
+    <div class="state-actions">
+      <button type="button" class="btn btn-primary" (click)="reload()">Try again</button>
+      <a class="btn btn-ghost" routerLink="/shows">Back to shows</a>
+    </div>
+  </div>
+} @else if (booking(); as b) {
+  <div class="result-grid fade-in">
+    <section class="panel status-card" [attr.data-tone]="statusMeta().tone" aria-live="polite">
+      <div class="status-head">
+        <span class="status-icon" [attr.data-tone]="statusMeta().tone" aria-hidden="true">
+          @switch (statusMeta().icon) {
+            @case ('check') {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 12.5 10 17.5 19 7" />
+              </svg>
+            }
+            @case ('x') {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                <path d="M6 6l12 12M18 6 6 18" />
+              </svg>
+            }
+            @case ('spinner') {
+              <span class="spinner lg"></span>
+            }
+            @case ('hourglass') {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9" />
+              </svg>
+            }
+            @default {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2" />
+              </svg>
+            }
+          }
+        </span>
+        <div class="status-copy">
+          <p class="eyebrow">Booking {{ shortId(b.id) }}</p>
+          <h1>{{ statusMeta().title }}</h1>
+          <p class="status-msg">{{ b.message }}</p>
+        </div>
+      </div>
+
+      @if (b.status === 'PendingPayment' && remainingSeconds() > 0) {
+        <div class="hold-box" [class.urgent]="countdownUrgent()">
+          <div class="hold-row">
+            <span>Seats held for you</span>
+            <strong class="timer">{{ countdown() }}</strong>
+          </div>
+          <div class="hold-bar" aria-hidden="true">
+            <span [style.width.%]="holdProgress()"></span>
+          </div>
+          <p class="fine">
+            Complete payment before the timer runs out. After 5 minutes the seats are released
+            automatically and a late payment is rejected.
+          </p>
+        </div>
+      }
+
+      @if (b.status === 'PendingPayment' && remainingSeconds() === 0) {
+        <div class="alert error">
+          The hold time has run out. The seats are being released and any further payment will be
+          rejected.
+        </div>
+      }
+
+      @if (b.status === 'Confirmed') {
+        <div class="ticket-strip">
+          <div>
+            <span class="label">Payment reference</span>
+            <strong class="mono">{{ b.paymentReference }}</strong>
+          </div>
+          <div>
+            <span class="label">Paid at</span>
+            <strong>{{ b.paidAt | date: 'dd MMM yyyy, hh:mm a' }}</strong>
+          </div>
+          <div>
+            <span class="label">Amount paid</span>
+            <strong>{{ b.totalAmount | currency: 'INR' : 'symbol' : '1.0-0' }}</strong>
+          </div>
+        </div>
+      }
+
+      @if (b.status === 'PaymentReceived' || b.status === 'Processing') {
+        <p class="fine retry-note">
+          This usually takes a moment. Seat confirmation is retried automatically in the
+          background, and this page refreshes itself.
+        </p>
+      }
+
+      @if (b.status === 'PendingPayment' && remainingSeconds() > 0) {
+        <div class="pay-actions">
+          <button
+            type="button"
+            class="btn btn-success btn-lg"
+            [disabled]="!!paying()"
+            (click)="pay('Success')"
+          >
+            @if (paying() === 'Success') {
+              <span class="spinner"></span>
+              Paying…
+            } @else {
+              Pay {{ b.totalAmount | currency: 'INR' : 'symbol' : '1.0-0' }}
+            }
+          </button>
+          <button
+            type="button"
+            class="btn btn-danger-outline btn-lg"
+            [disabled]="!!paying()"
+            (click)="pay('Failure')"
+          >
+            @if (paying() === 'Failure') {
+              <span class="spinner"></span>
+              Processing…
+            } @else {
+              Simulate payment failure
+            }
+          </button>
+        </div>
+        <p class="fine">
+          Dummy payment — no real money is charged. “Pay” simulates a successful payment; the other
+          button simulates a decline and releases your seats.
+        </p>
+      }
+
+      @if (actionError()) {
+        <div class="alert error" role="alert">{{ actionError() }}</div>
+      }
+
+      @if (b.status === 'Confirmed' || b.status === 'Cancelled' || b.status === 'Expired' || b.status === 'RefundPending') {
+        <div class="status-actions">
+          <a class="btn btn-primary" routerLink="/shows">Book another show</a>
+          @if (b.status !== 'Confirmed') {
+            <a class="btn btn-ghost" [routerLink]="['/shows', b.showId, 'seats']">Choose seats again</a>
+          }
+        </div>
+      }
+    </section>
+
+    <aside class="panel details" aria-label="Booking details">
+      <div class="details-head">
+        <h2>{{ b.movieTitle }}</h2>
+        <span [class]="'badge ' + statusTone(b.status)">{{ statusLabel(b.status) }}</span>
+      </div>
+      <p class="theater">{{ b.theaterName }}</p>
+
+      <div class="info-row">
+        <div>
+          <span class="label">Show time</span>
+          <strong>{{ b.showStartTime | date: 'EEE, dd MMM yyyy' }}</strong>
+          <span class="sub">{{ b.showStartTime | date: 'hh:mm a' }}</span>
+        </div>
+        <div>
+          <span class="label">Booked by</span>
+          <strong class="mono">{{ b.userId }}</strong>
+        </div>
+      </div>
+
+      <ul class="seat-list">
+        @for (seat of b.seats; track seat.seatId) {
+          <li>
+            <span class="seat-tag" [class.premium]="seat.category === 'Premium'">{{ seat.seatNumber }}</span>
+            <span class="cat">{{ seat.category }}</span>
+            <span class="amt">{{ seat.unitPrice | currency: 'INR' : 'symbol' : '1.0-2' }}</span>
+          </li>
+        }
+      </ul>
+
+      <div class="total-row">
+        <span>Total <small>locked at booking time</small></span>
+        <strong>{{ b.totalAmount | currency: 'INR' : 'symbol' : '1.0-0' }}</strong>
+      </div>
+
+      <dl class="meta-list">
+        <div>
+          <dt>Booking ID</dt>
+          <dd class="mono">{{ b.id }}</dd>
+        </div>
+        <div>
+          <dt>Created</dt>
+          <dd>{{ b.createdAt | date: 'dd MMM yyyy, hh:mm a' }}</dd>
+        </div>
+        @if (b.paymentReference) {
+          <div>
+            <dt>Payment ref</dt>
+            <dd class="mono">{{ b.paymentReference }}</dd>
+          </div>
+        }
+        @if (b.lastError) {
+          <div>
+            <dt>Last note</dt>
+            <dd>{{ b.lastError }}</dd>
+          </div>
+        }
+      </dl>
+    </aside>
+  </div>
+}
